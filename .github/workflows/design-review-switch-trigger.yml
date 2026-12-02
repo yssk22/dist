@@ -1,0 +1,34 @@
+name: design-review-switch-trigger
+
+# 設計レビュー切り替えの入口（docs/design/design-review-switch.md 3.1）。
+# PR のレビューのイベントを受けるだけで、権限も書き込みも持たない。
+# 書き込みはデフォルトブランチの定義で動く design-review-switch.yml（workflow_run）が行う。
+# switch は run-name（workflow_run.display_title）でこの実行が対象かを判別する。
+# run-name では vars を使えないので、変数 DESIGN_REVIEW_SWITCH_TARGET の条件は
+# このジョブの if と switch のジョブの if で見る。
+# このファイルは、ほかのリポジトリにもそのまま置く（リポジトリ名やブランチ名を書かない）。
+
+run-name: >-
+  design-review-switch: ${{
+  (github.event.review.state == 'changes_requested'
+  && contains(github.event.pull_request.labels.*.name, 'design-review'))
+  && 'target' || 'skip' }} PR #${{ github.event.pull_request.number }}
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+jobs:
+  trigger:
+    if: >-
+      github.event.review.state == 'changes_requested'
+      && contains(github.event.pull_request.labels.*.name, 'design-review')
+      && (vars.DESIGN_REVIEW_SWITCH_TARGET == 'all'
+      || vars.DESIGN_REVIEW_SWITCH_TARGET == format('{0}', github.event.pull_request.number))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Hand off to design-review-switch
+        run: "true"
